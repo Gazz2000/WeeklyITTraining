@@ -1,0 +1,97 @@
+"""Offline tests: no API calls. Run with: pytest -q"""
+import json
+from types import SimpleNamespace as NS
+
+import pytest
+
+from naylor import config, db, progress, tutor
+from naylor.schemas import LessonPack
+
+
+@pytest.fixture(autouse=True)
+def tmp_db(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "t.db")
+    db.init()
+
+
+def starter() -> dict:
+    return json.loads((config.PACKS_DIR / "starter.json").read_text(encoding="utf-8"))
+
+
+def test_starter_pack_is_valid():
+    pack = LessonPack.model_validate(starter())
+    assert sum(m.minutes for m in pack.modules) == config.WEEKLY_MINUTES
+    assert any(m.track_id == "ai_agents" for m in pack.modules)
+
+
+def test_mastery_and_achievements():
+    new = progress.record_check("2026-W50", "root_cause", 1, 100, "nailed it")
+    assert "perfect_check" in new and "root_cause" in new
+    assert progress.current_mastery()["root_cause"] == pytest.approx(70.0)  # 0.6*50 + 0.4*100
+    progress.skip_track("sap")
+    assert progress.current_mastery()["sap"] >= 75
+
+
+def test_tool_validation_rejects_bad_index():
+    pack = starter()
+    with pytest.raises(ValueError):
+        tutor._run_tool("record_check", {"module_index": 99, "track_id": "backup", "score": 50, "notes": ""}, "W", pack)
+    out, _ = tutor._run_tool("set_module_status", {"module_index": 0, "status": "complete"}, "W", pack)
+    assert out == "ok" and progress.module_statuses("W") == {0: "complete"}
+
+
+class FakeBlock(NS):
+    def to_dict(self):
+        return {k: v for k, v in vars(self).items()}
+
+
+class FakeStream:
+    def __init__(self, resp, deltas):
+        self.resp, self.deltas = resp, deltas
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def __iter__(self):
+        for d in self.deltas:
+            yield NS(type="content_block_delta", delta=NS(type="text_delta", text=d))
+
+    def get_final_message(self):
+        return self.resp
+
+
+class FakeClient:
+    """First turn calls record_check, second turn answers in text."""
+
+    def __init__(self):
+        self.calls = []
+        turns = [
+            (NS(stop_reason="tool_use", content=[
+                FakeBlock(type="text", text="Good answer."),
+                FakeBlock(type="tool_use", id="t1", name="record_check",
+                          input={"module_index": 0, "track_id": "ai_agents", "score": 80, "notes": "ok"}),
+            ]), ["Good answer."]),
+            (NS(stop_reason="end_turn", content=[FakeBlock(type="text", text="Next segment.")]), ["Next segment."]),
+        ]
+        self.beta = NS(messages=NS(stream=lambda **kw: self._stream(turns, kw)))
+
+    def _stream(self, turns, kw):
+        self.calls.append(json.loads(json.dumps(kw["messages"])))
+        return FakeStream(*turns[len(self.calls) - 1])
+
+
+def test_chat_loop_runs_tools_and_persists():
+    pack, client = starter(), FakeClient()
+    events = list(tutor.chat("hello", "W", pack, client=client))
+    text = "".join(e["text"] for e in events if e["type"] == "text")
+    assert "Good answer." in text and "Next segment." in text
+    assert events[-1]["type"] == "done"
+    # First request: user message then the session-status system note
+    assert [m["role"] for m in client.calls[0]] == ["user", "system"]
+    # Second request carries the tool result
+    assert client.calls[1][-1]["content"][0]["type"] == "tool_result"
+    assert progress.current_mastery()["ai_agents"] == pytest.approx(62.0)
+    assert [m["role"] for m in tutor.transcript("W")] == ["user", "assistant"]

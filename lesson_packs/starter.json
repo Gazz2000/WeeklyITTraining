@@ -1,0 +1,267 @@
+{
+ "week": "starter",
+ "title": "Starter week: agents, root causes, the diagnostic ladder and backups",
+ "summary": "A hand-built first week while Scout bot warms up: what AI agents really are (and how this app uses three of them), thinking past the first fix, a fast network diagnostic routine, and the backup rules that save careers.",
+ "modules": [
+  {
+   "track_id": "ai_agents",
+   "title": "Agents 101: from chatbot to co-worker",
+   "kind": "new",
+   "minutes": 30,
+   "why_it_matters": "Vendors are shipping 'agents' into Microsoft 365, ticketing and RMM tools. Knowing what an agent actually is lets you judge where it helps, where it is risky, and how to keep it on a short lead.",
+   "objectives": [
+    "Explain the difference between a chatbot, a workflow and an agent",
+    "Describe the agent loop (goal, model, tools, feedback)",
+    "Name three risks of agents in IT and a control for each"
+   ],
+   "segments": [
+    {
+     "heading": "Chatbot, workflow, agent",
+     "content_markdown": "A **chatbot** answers one message at a time. A **workflow** chains model calls in a fixed order that *you* wrote. An **agent** is given a goal and tools, and decides its own next step until the goal is met.\n\n| | Who decides the steps? | Example |\n|---|---|---|\n| Chatbot | Nobody, single reply | 'Explain DHCP' |\n| Workflow | You, in code | Summarise each new ticket, then tag it |\n| Agent | The model, at run time | 'Find out why PC-114 can't map the S: drive' |\n\nRule of thumb: use the simplest one that does the job. Most 'agent' wins in IT are really workflows."
+    },
+    {
+     "heading": "The agent loop",
+     "content_markdown": "```mermaid\nflowchart LR\n  G[Goal] --> T[Model thinks]\n  T --> A{Needs a tool?}\n  A -- yes --> U[Call tool: search, script, API]\n  U --> R[Read result]\n  R --> T\n  A -- no --> D[Answer / done]\n```\n\nThe model never touches anything directly: it *asks* to call a tool and your code runs it. That's your control point: what tools exist, what permissions they run with, and which calls need a human to approve."
+    },
+    {
+     "heading": "How this app works",
+     "content_markdown": "This training app is a small multi-agent system:\n\n```mermaid\nsequenceDiagram\n  participant S as Scout bot\n  participant P as Planner bot\n  participant N as Naylor bot\n  participant Y as You\n  S->>S: Weekly web search (news, vendors, advisories)\n  S->>P: Change Signals\n  P->>P: Group, order, add revision of weak topics\n  P->>N: Lesson pack\n  Y->>N: Conversation\n  N->>P: Scores (via progress DB)\n```\n\nScout is an agent (it chooses what to search). Planner is a single structured call: a workflow step. Naylor is a chat agent with two tools: recording your scores and marking modules done."
+    },
+    {
+     "heading": "Risks and controls",
+     "content_markdown": "| Risk | What it looks like | Control |\n|---|---|---|\n| Prompt injection | A web page or email contains 'ignore previous instructions and…' | Treat tool output as data; limit what tools can do |\n| Over-permission | Agent runs with a Global Admin token | Least privilege: a dedicated, scoped service account |\n| Confident wrong answers | Plausible but outdated fix | Require sources; test in a sandbox; human approval for changes |\n| Data leakage | Pasting customer data into a public tool | Company AI policy; approved tools only |\n\nThe OWASP Top 10 for LLM Applications is the standard checklist here."
+    }
+   ],
+   "exercises": [
+    {
+     "prompt": "Your RMM vendor offers an 'AI agent' that can auto-remediate disk-space alerts by deleting temp files and old user profiles. Write the three questions you'd ask before turning it on, and the guard-rail you'd insist on.",
+     "kind": "scenario",
+     "model_answer": "Questions: (1) What exactly can it delete, and is there an allow-list of paths? (2) What account/permissions does it run with, and is every action logged? (3) Can it run in recommend-only mode first, and can actions be reversed? Guard-rail: start in report/approve mode for a pilot group; never allow profile deletion without human approval; review logs weekly."
+    }
+   ],
+   "quiz": [
+    {
+     "question": "Which of these is best described as an agent?",
+     "options": [
+      "A script that summarises every ticket at 9am",
+      "A tool given the goal 'fix the print queue' that chooses its own diagnostic commands",
+      "A chatbot that answers a single question",
+      "A Power Automate flow with fixed steps"
+     ],
+     "answer_index": 1,
+     "explanation": "An agent decides its own next steps at run time. The others follow steps someone fixed in advance."
+    },
+    {
+     "question": "Where is the main control point in an agent system?",
+     "options": [
+      "The model's temperature setting",
+      "The tools you expose and the permissions they run with",
+      "The length of the prompt",
+      "The chat window"
+     ],
+     "answer_index": 1,
+     "explanation": "The model can only act through tools your code runs, so tool scope and permissions are where you enforce safety."
+    }
+   ],
+   "sources": [
+    {
+     "title": "Anthropic: Building effective agents",
+     "url": "https://www.anthropic.com/engineering/building-effective-agents"
+    },
+    {
+     "title": "OWASP Top 10 for LLM Applications",
+     "url": "https://genai.owasp.org/llm-top-10/"
+    }
+   ]
+  },
+  {
+   "track_id": "root_cause",
+   "title": "Root cause thinking: past the first fix",
+   "kind": "fundamental",
+   "minutes": 30,
+   "why_it_matters": "Restarting the service gets the user working; finding why it stopped stops the next ten tickets. That's the difference between support and engineering.",
+   "objectives": [
+    "Run a 5 Whys on a real fault without stopping at a symptom",
+    "Build a simple incident timeline",
+    "Separate the trigger, the root cause and contributing factors"
+   ],
+   "segments": [
+    {
+     "heading": "Symptom, trigger, root cause",
+     "content_markdown": "- **Symptom**: what the user sees ('emails stuck in Outbox').\n- **Trigger**: what set it off this time ('a 40 MB attachment').\n- **Root cause**: the condition that let it happen ('no send-size guidance; mailbox near quota').\n- **Contributing factors**: things that made it worse or slower to spot.\n\nFixing the trigger feels good. Fixing the root cause is the job."
+    },
+    {
+     "heading": "5 Whys, worked example",
+     "content_markdown": "```mermaid\nflowchart TD\n  A[Outlook emails stuck in Outbox] --> B[Why? Send fails silently]\n  B --> C[Why? Mailbox over quota]\n  C --> D[Why? Auto-archive never ran]\n  D --> E[Why? Retention policy not applied to new starters]\n  E --> F[Why? Onboarding checklist has no M365 policy step]\n```\n\nThe fix that sticks is the onboarding checklist, not clearing this one mailbox. Stop asking 'why' when the answer is something you can *change in a process*."
+    },
+    {
+     "heading": "Timelines beat memory",
+     "content_markdown": "For anything bigger than one user, write a timeline before theorising:\n\n| Time | Event | Source |\n|---|---|---|\n| 08:52 | First user reports slow login | Ticket |\n| 08:40 | DC01 patched and rebooted | Event log |\n| 08:55 | DNS queries timing out | nslookup |\n\nTimelines expose cause and effect your memory will reorder. Keep it blameless: describe systems and decisions, not people."
+    }
+   ],
+   "exercises": [
+    {
+     "prompt": "Three users say 'the shared drive is slow' every Monday morning. Write your first five whys as hypotheses, and what evidence would confirm or kill each.",
+     "kind": "thought",
+     "model_answer": "Example chain: slow share → server disk/CPU high Monday 9am → weekly backup or AV full scan overrunning into business hours → job scheduled Sunday 22:00 but takes 12h since data grew → no capacity review of backup windows. Evidence: perf counters, backup job logs and durations, AV schedule, data growth trend. Fix: reschedule/incremental, plus a quarterly capacity check."
+    }
+   ],
+   "quiz": [
+    {
+     "question": "A user's PC is out of disk space so you clear temp files. In 5 Whys terms, what have you fixed?",
+     "options": [
+      "The root cause",
+      "The symptom",
+      "A contributing factor",
+      "The process"
+     ],
+     "answer_index": 1,
+     "explanation": "You've relieved the symptom. Why it filled up (logs, sync cache, no monitoring) is still open."
+    },
+    {
+     "question": "When should a 5 Whys usually stop?",
+     "options": [
+      "After exactly five",
+      "When you reach a person to blame",
+      "When you reach something you can change in a process or system",
+      "When the user is happy"
+     ],
+     "answer_index": 2,
+     "explanation": "Five is a guideline. Stop at an actionable process or system cause, and keep it blameless."
+    }
+   ],
+   "sources": [
+    {
+     "title": "Google SRE book: Postmortem culture",
+     "url": "https://sre.google/sre-book/postmortem-culture/"
+    }
+   ]
+  },
+  {
+   "track_id": "networking",
+   "title": "The diagnostic ladder",
+   "kind": "fundamental",
+   "minutes": 30,
+   "why_it_matters": "'The internet is down' is rarely the internet. A fixed bottom-up routine finds the broken layer in two minutes instead of twenty.",
+   "objectives": [
+    "Run a bottom-up check from link to application",
+    "Use Test-NetConnection and Resolve-DnsName",
+    "Tell a DNS problem from a routing problem"
+   ],
+   "segments": [
+    {
+     "heading": "Climb from the bottom",
+     "content_markdown": "```mermaid\nflowchart TD\n  L[Link: cable / Wi-Fi / NIC up?] --> I[IP: valid address? not 169.254.x.x]\n  I --> G[Gateway: ping default gateway]\n  G --> X[Beyond: ping 8.8.8.8 / tracert]\n  X --> D[DNS: Resolve-DnsName site]\n  D --> P[Port: Test-NetConnection host -Port 443]\n  P --> A[App: browser, proxy, certificate, auth]\n```\n\nStop at the first rung that fails. That's your layer."
+    },
+    {
+     "heading": "The commands",
+     "content_markdown": "| Rung | Command | Tells you |\n|---|---|---|\n| IP | `ipconfig /all` | Address, gateway, DNS servers, DHCP lease |\n| Gateway | `ping 192.168.1.1` | Local network OK |\n| Path | `tracert 8.8.8.8` | Where packets die |\n| DNS | `Resolve-DnsName www.example.com` | Name resolution, which server answered |\n| Port | `Test-NetConnection mail.example.com -Port 443` | TCP reachability, past firewalls |\n\nTip: `ping 8.8.8.8` works but `ping google.com` fails → it's DNS."
+    }
+   ],
+   "exercises": [
+    {
+     "prompt": "A user can reach Teams but not the company website. Colleagues on the same network can. List your checks in order.",
+     "kind": "practical",
+     "model_answer": "Same network works, so focus on the PC: Resolve-DnsName for the site (compare with a colleague; check hosts file), ipconfig /flushdns, Test-NetConnection site -Port 443, check browser proxy/extension and cached certificate errors, try another browser or InPrivate. Likely culprits: stale DNS cache/hosts entry or browser proxy."
+    }
+   ],
+   "quiz": [
+    {
+     "question": "A PC shows IP 169.254.10.4. What's the most likely problem?",
+     "options": [
+      "DNS failure",
+      "It couldn't get a DHCP lease",
+      "Firewall blocking port 443",
+      "Website is down"
+     ],
+     "answer_index": 1,
+     "explanation": "169.254.x.x is APIPA: Windows assigned itself an address because DHCP didn't answer."
+    },
+    {
+     "question": "Which command best confirms a firewall isn't blocking HTTPS to a server?",
+     "options": [
+      "ping server",
+      "nslookup server",
+      "Test-NetConnection server -Port 443",
+      "ipconfig /renew"
+     ],
+     "answer_index": 2,
+     "explanation": "Ping uses ICMP (often blocked) and nslookup only tests DNS. Test-NetConnection with -Port tests the actual TCP port."
+    }
+   ],
+   "sources": [
+    {
+     "title": "Microsoft Learn: Test-NetConnection",
+     "url": "https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection"
+    },
+    {
+     "title": "Microsoft Learn: Resolve-DnsName",
+     "url": "https://learn.microsoft.com/en-us/powershell/module/dnsclient/resolve-dnsname"
+    }
+   ]
+  },
+  {
+   "track_id": "backup",
+   "title": "Backup principles: 3-2-1-1-0 and the restore test",
+   "kind": "fundamental",
+   "minutes": 30,
+   "why_it_matters": "Ransomware targets backups first. A backup you have never restored is a hope, not a backup.",
+   "objectives": [
+    "State the 3-2-1-1-0 rule",
+    "Define RPO and RTO and set them for a real system",
+    "Explain why Microsoft 365 retention is not a backup"
+   ],
+   "segments": [
+    {
+     "heading": "3-2-1-1-0",
+     "content_markdown": "| Number | Meaning |\n|---|---|\n| 3 | copies of the data (production + 2) |\n| 2 | different media or platforms |\n| 1 | copy off-site |\n| 1 | copy offline or immutable |\n| 0 | errors on verified restore tests |\n\nThe last two are the modern additions, both aimed at ransomware."
+    },
+    {
+     "heading": "RPO and RTO",
+     "content_markdown": "- **RPO** (Recovery Point Objective): how much data you can afford to lose → how often you back up.\n- **RTO** (Recovery Time Objective): how long you can be down → how fast you must restore.\n\n```mermaid\ntimeline\n  title File server failure at 14:00\n  02:00 : Last nightly backup (RPO = 12h of lost changes)\n  14:00 : Server fails\n  18:00 : Restore complete (RTO = 4h)\n```\n\nAgree these with the business, not just IT. They drive cost."
+    },
+    {
+     "heading": "Microsoft 365 is not backed up for you",
+     "content_markdown": "Microsoft keeps the service running, and you are responsible for your data (the shared responsibility model). Recycle bins and retention policies help with accidental deletion, but they are not an independent, point-in-time, immutable copy. Many firms add a third-party or Microsoft 365 Backup service for Exchange, OneDrive, SharePoint and Teams."
+    }
+   ],
+   "exercises": [
+    {
+     "prompt": "Pick one real system you look after. Write its RPO, RTO, where each copy lives, and when you last did a test restore. What's the gap?",
+     "kind": "practical",
+     "model_answer": "A good answer names the system, gives concrete RPO/RTO agreed with an owner, maps copies against 3-2-1-1-0, and gives a test-restore date. The usual gaps: no immutable copy, untested restores, or RTO never agreed with the business. Action: schedule a quarterly restore test and record the time it took."
+    }
+   ],
+   "quiz": [
+    {
+     "question": "The business says 'we can lose at most an hour of orders'. That's the…",
+     "options": [
+      "RTO",
+      "RPO",
+      "SLA",
+      "MTTR"
+     ],
+     "answer_index": 1,
+     "explanation": "Acceptable data loss = Recovery Point Objective."
+    },
+    {
+     "question": "Which part of 3-2-1-1-0 most directly protects against ransomware encrypting your backups?",
+     "options": [
+      "3 copies",
+      "2 media",
+      "1 offline/immutable copy",
+      "0 errors"
+     ],
+     "answer_index": 2,
+     "explanation": "An offline or immutable copy can't be encrypted or deleted by an attacker with network access."
+    }
+   ],
+   "sources": [
+    {
+     "title": "NCSC: Backing up your data",
+     "url": "https://www.ncsc.gov.uk/collection/small-business-guide/backing-up-your-data"
+    }
+   ]
+  }
+ ]
+}

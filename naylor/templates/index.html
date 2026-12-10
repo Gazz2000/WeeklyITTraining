@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Naylor bot · Weekly IT Training</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head>
+<body>
+<aside id="side">
+  <header>
+    <h1>Naylor bot</h1>
+    <p id="week" class="muted"></p>
+  </header>
+  <section class="stats">
+    <div><span id="streak">0</span><label>week streak</label></div>
+    <div><span id="minutes">0</span><label>min this week</label></div>
+  </section>
+  <section>
+    <h2>This week</h2>
+    <p id="pack-title" class="pack-title"></p>
+    <ol id="modules"></ol>
+  </section>
+  <section>
+    <h2>Mastery</h2>
+    <ul id="mastery"></ul>
+  </section>
+  <section>
+    <h2>Achievements</h2>
+    <ul id="achievements"></ul>
+  </section>
+</aside>
+<main>
+  <div id="chat"></div>
+  <form id="composer">
+    <textarea id="input" rows="2" placeholder="Talk to Mr Naylor… (Enter to send, Shift+Enter for a new line)"></textarea>
+    <div class="actions">
+      <button type="button" data-say="This is too easy / boring, let's move on.">Too easy</button>
+      <button type="button" data-say="Can you explain that a different way?">Explain differently</button>
+      <button type="submit" id="send">Send</button>
+    </div>
+  </form>
+</main>
+<div id="toasts"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
