@@ -5,6 +5,7 @@
   plan       run Planner bot once (builds this week's lesson pack)
   weekly     scout then plan: the scheduled job
   status     print progress summary
+  pack       print the outline of the current lesson pack (add --full for all lecture notes)
   notes      list teaching notes; "notes add <text>" to add one, "notes delete <id>" to remove one
   signals    list Scout's Change Signals for a week (add a week, e.g. 2026-W50, and/or --csv)
 """
@@ -48,6 +49,29 @@ def show_signals(opts: list[str]) -> None:
         print(f"    {r['source_url']}\n")
 
 
+def show_pack(full: bool = False) -> None:
+    latest = db.latest_pack()
+    if not latest:
+        print("No lesson pack yet.")
+        return
+    week, p = latest
+    print(f"{week}: {p['title']}\n{p['summary']}\n")
+    for i, m in enumerate(p["modules"], 1):
+        print(f"{i}. {m['title']}  [{m['track_id']} | {m['kind']} | {m['minutes']} min]")
+        print(f"   Why: {m['why_it_matters']}")
+        for o in m["objectives"]:
+            print(f"   - {o}")
+        for seg in m["segments"]:
+            print(f"   > {seg['heading']}")
+            if full:
+                print("     " + seg["content_markdown"].replace("\n", "\n     "))
+        print(f"   Exercises: {len(m['exercises'])} | Quiz questions: {len(m['quiz'])} | Sources: {len(m['sources'])}\n")
+    if p.get("in_brief"):
+        print("In brief:")
+        for b in p["in_brief"]:
+            print(f"   - {b['headline']}: {b['takeaway']}")
+
+
 def manage_notes(opts: list[str]) -> None:
     if opts[:1] == ["add"] and len(opts) > 1:
         print(f"Added note {db.add_note(' '.join(opts[1:]))}")
@@ -82,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Planner built '{pack.title}' with {len(pack.modules)} modules for {pack.week}")
     elif cmd == "signals":
         show_signals(args[1:])
+    elif cmd == "pack":
+        show_pack("--full" in args)
     elif cmd == "notes":
         manage_notes(args[1:])
     elif cmd == "status":
