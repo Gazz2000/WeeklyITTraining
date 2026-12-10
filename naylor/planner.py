@@ -31,6 +31,20 @@ Write the lesson pack for week {week}.
 ## How this learner wants to be taught (their feedback, follow it)
 {teaching_notes}
 
+## Teaching patterns (articles are reference material, never the lesson)
+- Security fixes and vulnerabilities: teach the practice. Why patching matters, risk-based
+  patch triage and best practice. Then give a brief rundown of what this week's specific
+  vulnerabilities let an attacker do, how and why attackers use that kind of flaw, which attack
+  family it belongs to (e.g. injection, privilege escalation, identity takeover, spoofing) and
+  how it relates to other well-known techniques in that family. Patch numbers and KB details are
+  references only.
+- AI and tool releases: compare with what came before. What is different: more thorough or
+  accurate? Cheaper or more token-efficient? Faster? New capabilities? When would you pick it, and
+  how does it change the way you work? Never a feature list or launch announcement.
+- Trends: what is driving the trend, what it is causing for IT teams and the wider business,
+  the risks and opportunities, and what a good in-house IT person does about it.
+- Product housekeeping (retirements, renames, rollouts) is never a module; at most an in_brief line.
+
 ## How to turn news into teaching
 - Teach principles, not headlines. Every module must answer: (1) what is the durable principle or
   skill, (2) what changes in how the learner works, (3) what they would actually do on Monday.
@@ -69,7 +83,8 @@ def _signals_text(week: str, for_modules: bool) -> str:
     op = ">=" if for_modules else "<"
     with db.connect() as c:
         rows = c.execute(
-            "SELECT title, what_changed, effective_date, track_id, severity, relevance, source_title, source_url"
+            "SELECT kind, title, trend, what_changed, effective_date, track_id, severity, relevance,"
+            " source_title, source_url"
             f" FROM signals WHERE week=? AND relevance {op} ? ORDER BY relevance DESC",
             (week, config.MODULE_MIN_RELEVANCE),
         ).fetchall()
@@ -77,8 +92,9 @@ def _signals_text(week: str, for_modules: bool) -> str:
         return "(none this week)" if not for_modules else \
             "(none this week: build the pack from revision, fundamentals and new ways of working)"
     return "\n".join(
-        f"- [{r['track_id']}] {r['title']} ({r['severity']}, relevance {r['relevance']}, effective {r['effective_date']}): "
-        f"{r['what_changed']} Source: {r['source_title']} {r['source_url']}"
+        f"- [{r['kind'] or 'item'} | {r['track_id']}] {r['title']} ({r['severity']}, relevance {r['relevance']}, "
+        f"effective {r['effective_date']}). Trend: {r['trend'] or 'n/a'}. Evidence: {r['what_changed']} "
+        f"Reference: {r['source_title']} {r['source_url']}"
         for r in rows
     )
 

@@ -9,31 +9,44 @@ from . import config, db
 from .curriculum import TRACK_IDS, curriculum_text
 from .schemas import ScoutReport
 
-RESEARCH_PROMPT = """You are Scout bot, the research arm of a weekly IT training programme.
+RESEARCH_PROMPT = """You are Scout bot, the research arm of a weekly IT training programme. Your
+question each week is: what is changing in how IT is done, and what is it causing?
 
 ## Who it's for
 {environment}
 
-Find the most important changes from the last 7 days (today is {today}) across these tracks:
+## What to look for (last 7 days; today is {today})
+Across these tracks:
 {curriculum}
 
-Check these news sites first: {news}.
-Then vendor and security sources: {vendor}.
-Pay particular attention to AI and agents: new models, agent tooling, and above all how IT teams
-are changing the way they work with them.
-Also look for upcoming or recent conferences and major announcements.
+1. Trends and shifts in practice (most of your findings): how organisations and IT teams are
+   changing the way they work, emerging concepts, adoption patterns, workforce and process
+   changes, new risks. Write each one as the trend and its consequence, e.g. "Companies using AI
+   agents to run first-round Teams interviews is causing new identity-verification and deepfake
+   concerns for IT". Use specific announcements only as evidence for a trend.
+2. AI and agents, with particular attention: not "X launched model Y", but what the new
+   generation changes: more thorough or accurate, cheaper or more token-efficient, new ways of
+   working, how IT teams are actually using them.
+3. Security: actively exploited vulnerabilities or attack techniques that affect an environment
+   like the one above. Keep the specifics (they are worked examples) but note the attack class
+   they belong to.
+4. Notable conferences or announcements only if they signal a broader shift.
+
+Start with these sites: {news}.
+Vendor and security sources (use to confirm facts): {vendor}.
 
 ## Filtering
-- Prefer primary sources (the vendor's own post, NCSC/CISA advisories). If you found a story on a
-  news or aggregator site, find and cite the primary source where one exists.
-- Drop rumours, "unconfirmed" or speculative items, consumer gadget news, funding rounds and
-  anything with no practical impact on the person above.
-- Score relevance against their environment, not general importance:
-  5 = they need to act this month; 4 = changes how they should work or what they should know;
-  3 = useful awareness; 2 = background only; 1 = not relevant (drop it).
+- Drop single-company product housekeeping: retirements, renames, version bumps, rollouts and
+  deprecations, unless they are evidence of a wider trend (then report the trend).
+- Drop rumours, "unconfirmed" or speculative items, consumer gadget news and funding rounds.
+- Prefer primary or reputable sources; cite the best source you found for each item.
+- Score relevance against the environment above: 5 = they need to act or rethink something
+  this month; 4 = changes how they should work or think; 3 = useful awareness; 2 = background
+  only; 1 = not relevant (drop it).
 
-For each item that survives, note: what changed, the effective/release date, which track it
-belongs to, severity, relevance and the source URL. Aim for 8-15 items. Write them up as a plain list."""
+For each item: kind (trend, security, ai_release or practice), the trend or shift it shows and
+what it is causing, the specific evidence, the date, which track it belongs to, severity,
+relevance and the source URL. Aim for 8-15 items. Write them up as a plain list."""
 
 EXTRACT_PROMPT = """Convert these research notes into Change Signals.
 Use only these track ids: {tracks}. Keep only items with a real source URL from the notes and
@@ -107,9 +120,9 @@ def store(report: ScoutReport, week: str) -> int:
             if s.track_id not in TRACK_IDS:
                 continue
             cur = c.execute(
-                "INSERT OR IGNORE INTO signals (week, title, what_changed, effective_date, track_id, severity,"
-                " relevance, source_title, source_url, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                (week, s.title, s.what_changed, s.effective_date, s.track_id, s.severity,
+                "INSERT OR IGNORE INTO signals (week, kind, title, trend, what_changed, effective_date, track_id,"
+                " severity, relevance, source_title, source_url, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (week, s.kind, s.title, s.trend, s.what_changed, s.effective_date, s.track_id, s.severity,
                  s.relevance, s.source_title, s.source_url, db.now()),
             )
             saved += cur.rowcount

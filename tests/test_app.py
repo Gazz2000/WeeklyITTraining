@@ -101,7 +101,7 @@ def test_planner_prompt_formats_and_splits_signals():
     from naylor import planner, scout
     from naylor.schemas import ChangeSignal, ScoutReport
     week = db.iso_week()
-    sig = lambda t, r: ChangeSignal(title=t, what_changed="x", effective_date="unknown", track_id="security",
+    sig = lambda t, r: ChangeSignal(kind="trend", title=t, trend="t", what_changed="x", effective_date="unknown", track_id="security",
                                     severity="low", relevance=r, source_title="s", source_url=f"https://e.com/{t}")
     scout.store(ScoutReport(signals=[sig("big", 5), sig("pqc", 2)]), week)
     assert "big" in planner._signals_text(week, True) and "pqc" not in planner._signals_text(week, True)
@@ -149,3 +149,25 @@ def test_tutor_request_sends_binding_and_fallback_betas():
     assert kw["thinking"]["block_binding"]["prefix_mismatch_behavior"] == "drop_block"
     assert config.THINKING_BINDING_BETA in kw["betas"]
     assert any(t["name"] == "save_teaching_note" for t in kw["tools"])
+
+
+def test_old_database_is_migrated(tmp_path, monkeypatch):
+    import sqlite3
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE signals (id INTEGER PRIMARY KEY, week TEXT, title TEXT, what_changed TEXT,"
+                " effective_date TEXT, track_id TEXT, severity TEXT, relevance INTEGER, source_title TEXT,"
+                " source_url TEXT UNIQUE, used INTEGER DEFAULT 0, created_at TEXT)")
+    con.execute("INSERT INTO signals (week, title, relevance, source_url) VALUES ('W', 'old', 5, 'u')")
+    con.commit(); con.close()
+    monkeypatch.setattr(config, "DB_PATH", path)
+    db.init()
+    from naylor import planner
+    assert "old" in planner._signals_text("W", True)
+
+
+def test_prompts_carry_teaching_patterns():
+    from naylor import planner, scout
+    assert "reference material, never the lesson" in planner.PLANNER_PROMPT
+    assert "attack family" in tutor.PERSONA and "what came before" in tutor.PERSONA
+    assert "Drop single-company product housekeeping" in scout.RESEARCH_PROMPT

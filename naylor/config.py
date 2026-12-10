@@ -20,6 +20,8 @@ USE_FALLBACKS = os.getenv("USE_FALLBACKS", "1") == "1"
 # Scout sources. The user's list first, then vendor/security feeds for the core tracks.
 NEWS_DOMAINS = [
     "bbc.co.uk", "theverge.com", "wired.com", "techcrunch.com", "tldr.tech", "deeplearning.ai",
+    # IT-practitioner and workplace-trend coverage
+    "computerweekly.com", "theregister.com", "arstechnica.com", "technologyreview.com", "hbr.org",
 ]
 VENDOR_DOMAINS = [
     "learn.microsoft.com", "techcommunity.microsoft.com", "microsoft.com",

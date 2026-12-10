@@ -6,8 +6,10 @@ from pydantic import BaseModel
 
 # ---------- Scout bot output ----------
 class ChangeSignal(BaseModel):
-    title: str
-    what_changed: str
+    kind: Literal["trend", "security", "ai_release", "practice"]
+    title: str  # for trends, phrased as the trend itself
+    trend: str  # the broader shift this belongs to and what it is causing
+    what_changed: str  # the specific evidence (article, release, advisory)
     effective_date: str  # ISO date or "unknown"
     track_id: str  # one of curriculum.TRACK_IDS
     severity: Literal["low", "medium", "high", "critical"]

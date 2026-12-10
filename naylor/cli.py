@@ -29,7 +29,7 @@ def ensure_starter_pack() -> None:
 
 def show_signals(opts: list[str]) -> None:
     week = next((o for o in opts if not o.startswith("--")), db.iso_week())
-    cols = ["track_id", "title", "severity", "relevance", "effective_date", "what_changed", "source_url"]
+    cols = ["kind", "track_id", "title", "trend", "severity", "relevance", "effective_date", "what_changed", "source_url"]
     with db.connect() as c:
         rows = c.execute(
             f"SELECT {', '.join(cols)} FROM signals WHERE week=? ORDER BY relevance DESC, track_id", (week,)
@@ -44,8 +44,10 @@ def show_signals(opts: list[str]) -> None:
         return
     print(f"{len(rows)} signals for {week}\n")
     for r in rows:
-        print(f"[{r['track_id']}] {r['title']}  ({r['severity']}, relevance {r['relevance']}/5, effective {r['effective_date']})")
-        print(f"    {r['what_changed']}")
+        print(f"[{r['kind'] or '-'} | {r['track_id']}] {r['title']}  ({r['severity']}, relevance {r['relevance']}/5)")
+        if r["trend"]:
+            print(f"    Trend: {r['trend']}")
+        print(f"    Evidence: {r['what_changed']}")
         print(f"    {r['source_url']}\n")
 
 

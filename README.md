@@ -41,9 +41,12 @@ pytest -q                 # offline tests, no API calls
 Scout and Planner use it to judge relevance. It lives in `data/` (git-ignored) so your real setup never
 reaches this public repo.
 
-**How news becomes lessons:** only signals rated 4-5 for relevance (`MODULE_MIN_RELEVANCE`) can become
-modules, and modules teach the underlying principle with the news as a worked example. Everything else
-goes in a one-line "In brief" list.
+**How news becomes lessons:** Scout looks for *trends and shifts in practice* ("X is causing Y"), AI
+changes, and exploited security issues, not single-company product housekeeping. Only signals rated 4-5
+for relevance (`MODULE_MIN_RELEVANCE`) can become modules. Articles are reference material: patches
+become lessons on patching practice and the attack family involved; AI releases are compared with what
+came before (thoroughness, token cost, speed); trends cover drivers, consequences and what to do.
+Everything else goes in a one-line "In brief" list.
 
 **It learns from your feedback:** when you correct Naylor ("that question made no sense without
 context"), it saves a *teaching note*. Notes are given to Naylor at the start of every session and to

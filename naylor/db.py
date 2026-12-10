@@ -10,7 +10,9 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS signals (
     id INTEGER PRIMARY KEY,
     week TEXT NOT NULL,
+    kind TEXT,
     title TEXT NOT NULL,
+    trend TEXT,
     what_changed TEXT,
     effective_date TEXT,
     track_id TEXT,
@@ -92,6 +94,10 @@ def connect():
 def init() -> None:
     with connect() as c:
         c.executescript(SCHEMA)
+        cols = {r[1] for r in c.execute("PRAGMA table_info(signals)")}
+        for col in ("kind", "trend"):  # added after the first release
+            if col not in cols:
+                c.execute(f"ALTER TABLE signals ADD COLUMN {col} TEXT")
 
 
 # ---------- lesson packs ----------
