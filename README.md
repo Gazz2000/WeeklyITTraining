@@ -31,6 +31,7 @@ python -m naylor weekly   # Scout then Planner (the weekly job)
 python -m naylor scout    # Scout only
 python -m naylor plan     # Planner only
 python -m naylor status   # progress summary
+python -m naylor reset-week  # redo this week's content (keeps mastery, achievements, notes)
 python -m naylor pack     # outline of this week's lesson pack (--full for the lecture notes)
 python -m naylor notes    # teaching notes Naylor has saved from your feedback (notes add/delete too)
 python -m naylor signals  # review this week's Change Signals (add --csv for Excel)

@@ -171,3 +171,15 @@ def test_prompts_carry_teaching_patterns():
     assert "reference material, never the lesson" in planner.PLANNER_PROMPT
     assert "attack family" in tutor.PERSONA and "what came before" in tutor.PERSONA
     assert "Drop single-company product housekeeping" in scout.RESEARCH_PROMPT
+
+
+def test_reset_week_keeps_progress():
+    from naylor import cli
+    week = db.iso_week()
+    db.save_pack(week, starter())
+    db.save_messages(week, [{"role": "user", "content": "hi"}])
+    progress.record_check(week, "backup", 3, 80, "ok")
+    db.add_note("keep me")
+    cli.reset_week([week, "--yes"])
+    assert db.get_pack(week) is None and db.get_messages(week) == []
+    assert "backup" in progress.current_mastery() and db.get_notes()
