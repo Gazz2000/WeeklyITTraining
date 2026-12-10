@@ -1,0 +1,39 @@
+"""Settings. Everything can be overridden with environment variables (Azure App Settings)."""
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = Path(os.getenv("NAYLOR_DATA_DIR", ROOT / "data"))
+DB_PATH = Path(os.getenv("NAYLOR_DB", DATA_DIR / "naylor.db"))
+PACKS_DIR = ROOT / "lesson_packs"
+
+# One model per bot so cost can be tuned independently later.
+SCOUT_MODEL = os.getenv("SCOUT_MODEL", "claude-opus-5-5")
+PLANNER_MODEL = os.getenv("PLANNER_MODEL", "claude-opus-5-5")
+TUTOR_MODEL = os.getenv("TUTOR_MODEL", "claude-opus-5-5")
+TUTOR_EFFORT = os.getenv("TUTOR_EFFORT", "medium")
+
+# Server-side refusal fallback (re-runs a declined request on a fallback model).
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+USE_FALLBACKS = os.getenv("USE_FALLBACKS", "1") == "1"
+
+# Scout sources. The user's list first, then vendor/security feeds for the core tracks.
+NEWS_DOMAINS = [
+    "bbc.co.uk", "theverge.com", "wired.com", "techcrunch.com", "tldr.tech", "deeplearning.ai",
+]
+VENDOR_DOMAINS = [
+    "learn.microsoft.com", "techcommunity.microsoft.com", "microsoft.com",
+    "ncsc.gov.uk", "cisa.gov", "anthropic.com", "openai.com", "blog.google",
+    "blog.cloudflare.com", "news.sap.com", "community.sap.com", "github.blog",
+]
+SCOUT_MAX_SEARCHES = int(os.getenv("SCOUT_MAX_SEARCHES", "15"))
+
+# Weekly session budget (minutes) and module mix used by the planner.
+WEEKLY_MINUTES = 120
+
+
+def fallback_kwargs() -> dict:
+    """Extra args for client.beta.messages.* that turn on refusal fallbacks."""
+    if not USE_FALLBACKS:
+        return {}
+    return {"betas": [FALLBACK_BETA], "fallbacks": "default"}

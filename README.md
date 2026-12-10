@@ -1,2 +1,55 @@
 # WeeklyITTraining
-An app built off 3 agents to gather IT news, Plan lessons and act as a University lecturer.
+
+A 2-hour-a-week IT training app built from three AI agents:
+
+| Bot | Runs | Job |
+|---|---|---|
+| **Scout bot** (`naylor/scout.py`) | Weekly | Searches tech news, vendor changelogs and security advisories; stores structured *Change Signals* |
+| **Planner bot** (`naylor/planner.py`) | Weekly, after Scout | Turns signals + your progress into a lesson pack (objectives, lecture notes, diagrams, exercises, quiz) |
+| **Naylor bot** (`naylor/tutor.py`) | When you open it | Conversational lecturer: teaches the pack, runs checks, records mastery, adapts |
+
+Progress tracking (`naylor/progress.py`): mastery per track (fades if unpractised; weak tracks get revised next week), weekly streaks, study time, achievements. A hand-written starter pack (`lesson_packs/starter.json`) loads automatically so it works before the first Scout run.
+
+Curriculum tracks are in `naylor/curriculum.py`. AI & Agents always gets a slot.
+
+## Run it locally (Windows PowerShell)
+
+```powershell
+git clone https://github.com/Gazz2000/WeeklyITTraining.git
+cd WeeklyITTraining
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:ANTHROPIC_API_KEY = "sk-ant-..."   # from platform.claude.com, WeeklyITTraining workspace
+python -m naylor serve                  # open http://localhost:8000
+```
+
+Other commands:
+
+```powershell
+python -m naylor weekly   # Scout then Planner (the weekly job)
+python -m naylor scout    # Scout only
+python -m naylor plan     # Planner only
+python -m naylor status   # progress summary
+pytest -q                 # offline tests, no API calls
+```
+
+Data lives in `data/naylor.db` (SQLite, git-ignored). Settings are environment variables; see `.env.example`.
+
+## Cost controls
+
+- Scout runs once a week; `SCOUT_MAX_SEARCHES` caps web searches per run (default 15).
+- Models are set per bot (`SCOUT_MODEL`, `PLANNER_MODEL`, `TUTOR_MODEL`), so a cheaper model can be swapped in for one bot without code changes.
+- Set a monthly spend limit on the Claude Console workspace.
+
+## Azure
+
+Deployment steps (App Service + weekly scheduled job + Entra ID sign-in) come in Sprint 8.
+
+## Roadmap
+
+- [x] Sprint 0–2: project, curriculum, data model, Naylor bot MVP, Scout + Planner first cut
+- [ ] Sprint 3: quiz cards in the UI, weekly history view
+- [ ] Sprint 6: more achievements, end-of-week summary card
+- [ ] Sprint 8: Azure deployment and schedule
+- [ ] Sprint 9: cost report, lesson quality checks
