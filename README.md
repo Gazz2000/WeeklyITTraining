@@ -35,6 +35,14 @@ python -m naylor signals  # review this week's Change Signals (add --csv for Exc
 pytest -q                 # offline tests, no API calls
 ```
 
+**Tell it about your environment:** copy `profile.example.md` to `data/profile.md` and fill it in.
+Scout and Planner use it to judge relevance. It lives in `data/` (git-ignored) so your real setup never
+reaches this public repo.
+
+**How news becomes lessons:** only signals rated 4-5 for relevance (`MODULE_MIN_RELEVANCE`) can become
+modules, and modules teach the underlying principle with the news as a worked example. Everything else
+goes in a one-line "In brief" list.
+
 Data lives in `data/naylor.db` (SQLite, git-ignored). Settings are environment variables; see `.env.example`.
 
 ## Cost controls

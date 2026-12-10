@@ -57,8 +57,15 @@ class Module(BaseModel):
     sources: list[Source]
 
 
+class BriefItem(BaseModel):
+    headline: str
+    takeaway: str  # one line: what (if anything) the learner should do or know
+    url: str
+
+
 class LessonPack(BaseModel):
     week: str  # ISO week, e.g. 2026-W50
     title: str
     summary: str
     modules: list[Module]
+    in_brief: list[BriefItem]  # lower-relevance news: one line each, no module

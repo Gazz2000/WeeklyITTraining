@@ -9,25 +9,35 @@ from . import config, db
 from .curriculum import TRACK_IDS, curriculum_text
 from .schemas import ScoutReport
 
-RESEARCH_PROMPT = """You are Scout bot, the research arm of a weekly IT training programme for an
-in-house IT technician at a mid-size UK shipping company (Windows, Microsoft 365, Entra ID, SAP,
-a website managed by an agency).
+RESEARCH_PROMPT = """You are Scout bot, the research arm of a weekly IT training programme.
+
+## Who it's for
+{environment}
 
 Find the most important changes from the last 7 days (today is {today}) across these tracks:
 {curriculum}
 
 Check these news sites first: {news}.
 Then vendor and security sources: {vendor}.
-Pay particular attention to AI and agents: new models, agent tooling, how IT teams are using them.
+Pay particular attention to AI and agents: new models, agent tooling, and above all how IT teams
+are changing the way they work with them.
 Also look for upcoming or recent conferences and major announcements.
 
-Filter out noise: consumer gadget news, funding rounds, rumours, anything with no practical impact
-on an in-house IT team. For each item that survives, note: what changed, the effective/release
-date, which track it belongs to, severity, relevance (1-5) and the source URL.
-Aim for 8-15 items. Write them up as a plain list."""
+## Filtering
+- Prefer primary sources (the vendor's own post, NCSC/CISA advisories). If you found a story on a
+  news or aggregator site, find and cite the primary source where one exists.
+- Drop rumours, "unconfirmed" or speculative items, consumer gadget news, funding rounds and
+  anything with no practical impact on the person above.
+- Score relevance against their environment, not general importance:
+  5 = they need to act this month; 4 = changes how they should work or what they should know;
+  3 = useful awareness; 2 = background only; 1 = not relevant (drop it).
+
+For each item that survives, note: what changed, the effective/release date, which track it
+belongs to, severity, relevance and the source URL. Aim for 8-15 items. Write them up as a plain list."""
 
 EXTRACT_PROMPT = """Convert these research notes into Change Signals.
-Use only these track ids: {tracks}. Keep only items with a real source URL from the notes.
+Use only these track ids: {tracks}. Keep only items with a real source URL from the notes and
+relevance 2 or higher.
 
 Notes:
 {notes}"""
@@ -52,7 +62,7 @@ def research(client: anthropic.Anthropic, today: str) -> str:
     messages = [{
         "role": "user",
         "content": RESEARCH_PROMPT.format(
-            today=today, curriculum=curriculum_text(),
+            today=today, curriculum=curriculum_text(), environment=config.environment_profile(),
             news=", ".join(config.NEWS_DOMAINS), vendor=", ".join(config.VENDOR_DOMAINS),
         ),
     }]

@@ -95,3 +95,31 @@ def test_chat_loop_runs_tools_and_persists():
     assert client.calls[1][-1]["content"][0]["type"] == "tool_result"
     assert progress.current_mastery()["ai_agents"] == pytest.approx(62.0)
     assert [m["role"] for m in tutor.transcript("W")] == ["user", "assistant"]
+
+
+def test_planner_prompt_formats_and_splits_signals():
+    from naylor import planner, scout
+    from naylor.schemas import ChangeSignal, ScoutReport
+    week = db.iso_week()
+    sig = lambda t, r: ChangeSignal(title=t, what_changed="x", effective_date="unknown", track_id="security",
+                                    severity="low", relevance=r, source_title="s", source_url=f"https://e.com/{t}")
+    scout.store(ScoutReport(signals=[sig("big", 5), sig("pqc", 2)]), week)
+    assert "big" in planner._signals_text(week, True) and "pqc" not in planner._signals_text(week, True)
+    assert "pqc" in planner._signals_text(week, False)
+    captured = {}
+
+    class Stream:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def get_final_message(self):
+            pack = starter(); pack["in_brief"] = [{"headline": "pqc", "takeaway": "nothing to do", "url": "https://e.com/pqc"}]
+            return NS(stop_reason="end_turn", parsed_output=LessonPack.model_validate(pack))
+
+    def stream(**kw):
+        captured.update(kw)
+        return Stream()
+
+    pack = planner.build(NS(beta=NS(messages=NS(stream=stream))), week)
+    prompt = captured["messages"][0]["content"]
+    assert "Teach principles, not headlines" in prompt and "{" not in prompt.split("## Learner progress")[0][-50:]
+    assert pack.in_brief[0].takeaway == "nothing to do"

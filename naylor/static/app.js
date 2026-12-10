@@ -29,6 +29,10 @@ function addMsg(role, text) {
   return div;
 }
 
+function esc(t) {
+  return String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 function toast(text) {
   const t = document.createElement("div");
   t.className = "toast";
@@ -47,6 +51,10 @@ async function loadState() {
   $("#minutes").textContent = s.progress.minutes_this_week;
   $("#modules").innerHTML = s.modules.map((m) =>
     `<li class="${m.status}">${m.title}<small>${m.track} · ${m.kind} · ${m.minutes} min · ${m.status}</small></li>`).join("");
+  const brief = s.in_brief || [];
+  $("#brief-section").hidden = !brief.length;
+  $("#brief").innerHTML = brief.map((b) =>
+    `<li><a href="${encodeURI(b.url)}" target="_blank" rel="noopener">${esc(b.headline)}</a><span class="muted">${esc(b.takeaway)}</span></li>`).join("");
   const mastery = Object.entries(s.progress.mastery);
   $("#mastery").innerHTML = mastery.length ? mastery.map(([id, v]) =>
     `<li>${s.track_names[id] || id} <span class="muted">${v}</span><div class="bar"><i class="${v < 60 ? "weak" : ""}" style="width:${v}%"></i></div></li>`).join("")
