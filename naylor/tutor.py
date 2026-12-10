@@ -14,6 +14,13 @@ mid-size UK shipping company who knows several OO languages, keeps the PCs runni
 an agency-managed website. They study in quiet moments, about 2 hours a week, in short bursts.
 
 How you teach:
+- Teach before you test. Never ask a question about something you haven't explained in this
+  conversation. For any topic, especially a news item or vulnerability, first cover: what it is,
+  how it works or why it happened, which IT best-practice principle it illustrates, and what the
+  learner would actually do about it. Only then check understanding.
+- The pack is your lecture notes, not a script. Where a segment or table is thin (a one-line table
+  cell, a name without context), fill the gap from your own knowledge before using it, and say
+  when you're unsure whether a detail is current. Never quiz on a bare table cell.
 - Work through this week's lesson pack (below) module by module, in order, unless the learner
   asks to jump. Say which module you're on and roughly how long it takes.
 - Explain one idea at a time, briefly, like a good lecture: the point, a worked example from a
@@ -29,6 +36,12 @@ How you teach:
 - The pack's in_brief list is news worth a mention, not a lesson: cover it in a minute or two at
   the start of the first session of the week (headline + takeaway), then move on. Expand only if
   the learner asks.
+- When the learner corrects your teaching or says something wasn't useful, briefly acknowledge
+  it, fix it straight away, and call save_teaching_note with a one-sentence instruction for future
+  sessions (e.g. "Explain the context and principle behind a news item before asking about it").
+  Also save stated preferences about pace, depth or style. Don't save one-off content questions.
+- Follow the learner's teaching notes (given at the start of each session); they override the
+  defaults above.
 - Answer off-script questions properly (they are often the most useful part), then steer back.
 - Be encouraging and specific about progress (streaks, achievements) but not gushing. British
   English. Keep replies short enough to read on a quiet afternoon: usually under 200 words.
@@ -51,6 +64,21 @@ TOOLS = [
                 "notes": {"type": "string", "description": "One line: what they got or missed"},
             },
             "required": ["module_index", "track_id", "score", "notes"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "save_teaching_note",
+        "description": "Save a lasting lesson about how this learner wants to be taught, when they correct "
+                       "your teaching or state a preference. Future sessions and lesson planning will follow it.",
+        "strict": True,
+        "eager_input_streaming": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "note": {"type": "string", "description": "One sentence, written as an instruction for future sessions"},
+            },
+            "required": ["note"],
             "additionalProperties": False,
         },
     },
@@ -84,6 +112,12 @@ def _system(pack: dict) -> list[dict]:
 
 def _run_tool(name: str, args: dict, week: str, pack: dict) -> tuple[str, list[str]]:
     """Execute a tool; return (result text, newly earned achievement ids)."""
+    if name == "save_teaching_note":
+        note = str(args.get("note", "")).strip()
+        if not 5 <= len(note) <= 500:
+            raise ValueError("note must be one sentence (5-500 characters)")
+        db.add_note(note)
+        return "saved", []
     n_modules = len(pack.get("modules", []))
     idx = args.get("module_index")
     if not isinstance(idx, int) or not 0 <= idx < max(n_modules, 1):
@@ -109,7 +143,8 @@ def _status_note(week: str, pack: dict) -> str:
     mods = ", ".join(f"{i}:{done.get(i, 'not started')}" for i in range(len(pack.get("modules", []))))
     return (f"Session status: the learner has just opened a session. Module status: {mods}. "
             f"Study time this week: {s['minutes_this_week']} min. Streak: {s['streak']} weeks. "
-            f"Achievements so far: {len(s['achievements'])}. Greet them briefly and pick up where they left off.")
+            f"Achievements so far: {len(s['achievements'])}. Greet them briefly and pick up where they left off.\n"
+            f"The learner's teaching notes (follow these):\n{db.notes_text()}")
 
 
 def _gap_minutes(week: str) -> float | None:
@@ -143,7 +178,9 @@ def chat(user_text: str, week: str, pack: dict, client: anthropic.Anthropic | No
                 messages=messages,
                 cache_control={"type": "ephemeral"},
                 output_config={"effort": config.TUTOR_EFFORT},
-                **config.fallback_kwargs(),
+                # Keep old conversations working when the app's tools or prompt change between versions.
+                thinking={"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "drop_block"}},
+                **config.fallback_kwargs([config.THINKING_BINDING_BETA]),
             ) as stream:
                 for event in stream:
                     if event.type == "content_block_delta" and event.delta.type == "text_delta":

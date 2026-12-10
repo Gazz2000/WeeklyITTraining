@@ -42,11 +42,19 @@ MODULE_MIN_RELEVANCE = int(os.getenv("MODULE_MIN_RELEVANCE", "4"))
 WEEKLY_MINUTES = 120
 
 
-def fallback_kwargs() -> dict:
-    """Extra args for client.beta.messages.* that turn on refusal fallbacks."""
-    if not USE_FALLBACKS:
-        return {}
-    return {"betas": [FALLBACK_BETA], "fallbacks": "default"}
+THINKING_BINDING_BETA = "thinking-binding-controls-2026-08-01"
+
+
+def fallback_kwargs(extra_betas: list[str] | None = None) -> dict:
+    """Extra args for client.beta.messages.* that turn on refusal fallbacks (plus any other betas)."""
+    betas = list(extra_betas or [])
+    out: dict = {}
+    if USE_FALLBACKS:
+        betas.append(FALLBACK_BETA)
+        out["fallbacks"] = "default"
+    if betas:
+        out["betas"] = betas
+    return out
 
 
 def environment_profile() -> str:

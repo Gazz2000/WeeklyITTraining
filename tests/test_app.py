@@ -123,3 +123,29 @@ def test_planner_prompt_formats_and_splits_signals():
     prompt = captured["messages"][0]["content"]
     assert "Teach principles, not headlines" in prompt and "{" not in prompt.split("## Learner progress")[0][-50:]
     assert pack.in_brief[0].takeaway == "nothing to do"
+
+
+def test_teaching_notes_flow_into_tutor_and_planner():
+    pack = starter()
+    out, _ = tutor._run_tool("save_teaching_note",
+                             {"note": "Explain the context and principle before asking about a news item."}, "W", pack)
+    assert out == "saved"
+    assert "context and principle" in tutor._status_note("W", pack)
+    with pytest.raises(ValueError):
+        tutor._run_tool("save_teaching_note", {"note": ""}, "W", pack)
+    from naylor import cli
+    cli.manage_notes(["add", "Use", "shipping", "examples"])
+    assert [n["note"] for n in db.get_notes()][-1] == "Use shipping examples"
+    assert "Use shipping examples" in db.notes_text()
+
+
+def test_tutor_request_sends_binding_and_fallback_betas():
+    client = FakeClient()
+    calls = []
+    orig = client.beta.messages.stream
+    client.beta.messages.stream = lambda **kw: (calls.append(kw), orig(**kw))[1]
+    list(tutor.chat("hi", "W", starter(), client=client))
+    kw = calls[0]
+    assert kw["thinking"]["block_binding"]["prefix_mismatch_behavior"] == "drop_block"
+    assert config.THINKING_BINDING_BETA in kw["betas"]
+    assert any(t["name"] == "save_teaching_note" for t in kw["tools"])

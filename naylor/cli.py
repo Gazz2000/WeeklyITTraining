@@ -5,6 +5,7 @@
   plan       run Planner bot once (builds this week's lesson pack)
   weekly     scout then plan: the scheduled job
   status     print progress summary
+  notes      list teaching notes; "notes add <text>" to add one, "notes delete <id>" to remove one
   signals    list Scout's Change Signals for a week (add a week, e.g. 2026-W50, and/or --csv)
 """
 import csv
@@ -47,6 +48,19 @@ def show_signals(opts: list[str]) -> None:
         print(f"    {r['source_url']}\n")
 
 
+def manage_notes(opts: list[str]) -> None:
+    if opts[:1] == ["add"] and len(opts) > 1:
+        print(f"Added note {db.add_note(' '.join(opts[1:]))}")
+    elif opts[:1] == ["delete"] and len(opts) == 2 and opts[1].isdigit():
+        print("Deleted" if db.delete_note(int(opts[1])) else "No note with that id")
+    else:
+        notes = db.get_notes()
+        if not notes:
+            print("No teaching notes yet. Correct Naylor in the chat, or: python -m naylor notes add <text>")
+        for n in notes:
+            print(f"{n['id']:>3}  {n['note']}  ({n['created_at'][:10]})")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = argv if argv is not None else sys.argv[1:]
     cmd = args[0] if args else "help"
@@ -68,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Planner built '{pack.title}' with {len(pack.modules)} modules for {pack.week}")
     elif cmd == "signals":
         show_signals(args[1:])
+    elif cmd == "notes":
+        manage_notes(args[1:])
     elif cmd == "status":
         print(json.dumps(progress.summary(db.iso_week()), indent=2))
     else:

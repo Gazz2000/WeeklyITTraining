@@ -28,6 +28,9 @@ Write the lesson pack for week {week}.
 ## Learner progress
 {progress}
 
+## How this learner wants to be taught (their feedback, follow it)
+{teaching_notes}
+
 ## How to turn news into teaching
 - Teach principles, not headlines. Every module must answer: (1) what is the durable principle or
   skill, (2) what changes in how the learner works, (3) what they would actually do on Monday.
@@ -38,6 +41,10 @@ Write the lesson pack for week {week}.
   learner's environment. Never build a module from the "other signals" list.
 - Put remaining news in in_brief: one line each saying what, if anything, the learner should do
   ("Nothing to do: your vendors handle this" is a fine takeaway). Keep it to the 3-8 most useful.
+- Every case study must be explained in the segments, not just named: what happened, how or why
+  it happened, which IT best-practice principle it illustrates, and what to do about it. Tables
+  summarise an explanation; they never replace one.
+- Every quiz question and exercise must be answerable from the module's own segments.
 - Leave out technical depth the learner doesn't need for their job (e.g. cryptographic internals).
 
 ## Structure
@@ -83,6 +90,7 @@ def build(client: anthropic.Anthropic, week: str) -> LessonPack:
         module_signals=_signals_text(week, True), brief_signals=_signals_text(week, False),
         min_rel=config.MODULE_MIN_RELEVANCE,
         progress=progress.planner_context(last_week), minutes=config.WEEKLY_MINUTES,
+        teaching_notes=db.notes_text(),
         track_ids=", ".join(sorted(TRACK_IDS)),
     )
     with client.beta.messages.stream(
