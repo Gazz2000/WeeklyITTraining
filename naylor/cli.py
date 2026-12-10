@@ -4,6 +4,8 @@
   scout      run Scout bot once (stores this week's Change Signals)
   plan       run Planner bot once (builds this week's lesson pack)
   weekly     scout then plan: the scheduled job
+  reset-week clear this week's signals, lesson pack, chat and module ticks so you can re-run
+             "weekly" (keeps mastery, achievements, streak and teaching notes)
   status     print progress summary
   pack       print the outline of the current lesson pack (add --full for all lecture notes)
   notes      list teaching notes; "notes add <text>" to add one, "notes delete <id>" to remove one
@@ -74,6 +76,21 @@ def show_pack(full: bool = False) -> None:
             print(f"   - {b['headline']}: {b['takeaway']}")
 
 
+def reset_week(opts: list[str]) -> None:
+    week = next((o for o in opts if not o.startswith("-")), db.iso_week())
+    if "--yes" not in opts:
+        answer = input(f"Clear signals, lesson pack, chat and module ticks for {week}? "
+                       "Mastery, achievements and teaching notes are kept. [y/N] ")
+        if answer.strip().lower() != "y":
+            print("Nothing changed.")
+            return
+    with db.connect() as c:
+        counts = {t: c.execute(f"DELETE FROM {t} WHERE week=?", (week,)).rowcount
+                  for t in ("signals", "lesson_packs", "conversations", "module_progress")}
+    print(f"Cleared {week}: " + ", ".join(f"{v} {k}" for k, v in counts.items()))
+    print("Next: python -m naylor weekly")
+
+
 def manage_notes(opts: list[str]) -> None:
     if opts[:1] == ["add"] and len(opts) > 1:
         print(f"Added note {db.add_note(' '.join(opts[1:]))}")
@@ -112,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
         show_pack("--full" in args)
     elif cmd == "notes":
         manage_notes(args[1:])
+    elif cmd == "reset-week":
+        reset_week(args[1:])
     elif cmd == "status":
         print(json.dumps(progress.summary(db.iso_week()), indent=2))
     else:
