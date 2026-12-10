@@ -5,7 +5,9 @@
   plan       run Planner bot once (builds this week's lesson pack)
   weekly     scout then plan: the scheduled job
   status     print progress summary
+  signals    list Scout's Change Signals for a week (add a week, e.g. 2026-W50, and/or --csv)
 """
+import csv
 import json
 import sys
 
@@ -21,6 +23,28 @@ def ensure_starter_pack() -> None:
         pack = json.loads(path.read_text(encoding="utf-8"))
         pack["week"] = db.iso_week()
         db.save_pack(pack["week"], pack)
+
+
+def show_signals(opts: list[str]) -> None:
+    week = next((o for o in opts if not o.startswith("--")), db.iso_week())
+    cols = ["track_id", "title", "severity", "relevance", "effective_date", "what_changed", "source_url"]
+    with db.connect() as c:
+        rows = c.execute(
+            f"SELECT {', '.join(cols)} FROM signals WHERE week=? ORDER BY relevance DESC, track_id", (week,)
+        ).fetchall()
+    if "--csv" in opts:
+        path = config.DATA_DIR / f"signals-{week}.csv"
+        with open(path, "w", newline="", encoding="utf-8-sig") as f:  # utf-8-sig so Excel reads it cleanly
+            w = csv.writer(f)
+            w.writerow(cols)
+            w.writerows([tuple(r) for r in rows])
+        print(f"Wrote {len(rows)} signals to {path}")
+        return
+    print(f"{len(rows)} signals for {week}\n")
+    for r in rows:
+        print(f"[{r['track_id']}] {r['title']}  ({r['severity']}, relevance {r['relevance']}/5, effective {r['effective_date']})")
+        print(f"    {r['what_changed']}")
+        print(f"    {r['source_url']}\n")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -42,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Scout stored {scout.run()} new signals")
         pack = planner.run()
         print(f"Planner built '{pack.title}' with {len(pack.modules)} modules for {pack.week}")
+    elif cmd == "signals":
+        show_signals(args[1:])
     elif cmd == "status":
         print(json.dumps(progress.summary(db.iso_week()), indent=2))
     else:

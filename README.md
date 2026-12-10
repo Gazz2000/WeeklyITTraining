@@ -31,6 +31,7 @@ python -m naylor weekly   # Scout then Planner (the weekly job)
 python -m naylor scout    # Scout only
 python -m naylor plan     # Planner only
 python -m naylor status   # progress summary
+python -m naylor signals  # review this week's Change Signals (add --csv for Excel)
 pytest -q                 # offline tests, no API calls
 ```
 
