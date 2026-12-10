@@ -31,8 +31,26 @@ python -m naylor weekly   # Scout then Planner (the weekly job)
 python -m naylor scout    # Scout only
 python -m naylor plan     # Planner only
 python -m naylor status   # progress summary
+python -m naylor pack     # outline of this week's lesson pack (--full for the lecture notes)
+python -m naylor notes    # teaching notes Naylor has saved from your feedback (notes add/delete too)
+python -m naylor signals  # review this week's Change Signals (add --csv for Excel)
 pytest -q                 # offline tests, no API calls
 ```
+
+**Tell it about your environment:** copy `profile.example.md` to `data/profile.md` and fill it in.
+Scout and Planner use it to judge relevance. It lives in `data/` (git-ignored) so your real setup never
+reaches this public repo.
+
+**How news becomes lessons:** Scout looks for *trends and shifts in practice* ("X is causing Y"), AI
+changes, and exploited security issues, not single-company product housekeeping. Only signals rated 4-5
+for relevance (`MODULE_MIN_RELEVANCE`) can become modules. Articles are reference material: patches
+become lessons on patching practice and the attack family involved; AI releases are compared with what
+came before (thoroughness, token cost, speed); trends cover drivers, consequences and what to do.
+Everything else goes in a one-line "In brief" list.
+
+**It learns from your feedback:** when you correct Naylor ("that question made no sense without
+context"), it saves a *teaching note*. Notes are given to Naylor at the start of every session and to
+the Planner when it writes next week's pack. Review or edit them with `python -m naylor notes`.
 
 Data lives in `data/naylor.db` (SQLite, git-ignored). Settings are environment variables; see `.env.example`.
 

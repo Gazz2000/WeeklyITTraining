@@ -95,3 +95,79 @@ def test_chat_loop_runs_tools_and_persists():
     assert client.calls[1][-1]["content"][0]["type"] == "tool_result"
     assert progress.current_mastery()["ai_agents"] == pytest.approx(62.0)
     assert [m["role"] for m in tutor.transcript("W")] == ["user", "assistant"]
+
+
+def test_planner_prompt_formats_and_splits_signals():
+    from naylor import planner, scout
+    from naylor.schemas import ChangeSignal, ScoutReport
+    week = db.iso_week()
+    sig = lambda t, r: ChangeSignal(kind="trend", title=t, trend="t", what_changed="x", effective_date="unknown", track_id="security",
+                                    severity="low", relevance=r, source_title="s", source_url=f"https://e.com/{t}")
+    scout.store(ScoutReport(signals=[sig("big", 5), sig("pqc", 2)]), week)
+    assert "big" in planner._signals_text(week, True) and "pqc" not in planner._signals_text(week, True)
+    assert "pqc" in planner._signals_text(week, False)
+    captured = {}
+
+    class Stream:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def get_final_message(self):
+            pack = starter(); pack["in_brief"] = [{"headline": "pqc", "takeaway": "nothing to do", "url": "https://e.com/pqc"}]
+            return NS(stop_reason="end_turn", parsed_output=LessonPack.model_validate(pack))
+
+    def stream(**kw):
+        captured.update(kw)
+        return Stream()
+
+    pack = planner.build(NS(beta=NS(messages=NS(stream=stream))), week)
+    prompt = captured["messages"][0]["content"]
+    assert "Teach principles, not headlines" in prompt and "{" not in prompt.split("## Learner progress")[0][-50:]
+    assert pack.in_brief[0].takeaway == "nothing to do"
+
+
+def test_teaching_notes_flow_into_tutor_and_planner():
+    pack = starter()
+    out, _ = tutor._run_tool("save_teaching_note",
+                             {"note": "Explain the context and principle before asking about a news item."}, "W", pack)
+    assert out == "saved"
+    assert "context and principle" in tutor._status_note("W", pack)
+    with pytest.raises(ValueError):
+        tutor._run_tool("save_teaching_note", {"note": ""}, "W", pack)
+    from naylor import cli
+    cli.manage_notes(["add", "Use", "shipping", "examples"])
+    assert [n["note"] for n in db.get_notes()][-1] == "Use shipping examples"
+    assert "Use shipping examples" in db.notes_text()
+
+
+def test_tutor_request_sends_binding_and_fallback_betas():
+    client = FakeClient()
+    calls = []
+    orig = client.beta.messages.stream
+    client.beta.messages.stream = lambda **kw: (calls.append(kw), orig(**kw))[1]
+    list(tutor.chat("hi", "W", starter(), client=client))
+    kw = calls[0]
+    assert kw["thinking"]["block_binding"]["prefix_mismatch_behavior"] == "drop_block"
+    assert config.THINKING_BINDING_BETA in kw["betas"]
+    assert any(t["name"] == "save_teaching_note" for t in kw["tools"])
+
+
+def test_old_database_is_migrated(tmp_path, monkeypatch):
+    import sqlite3
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE signals (id INTEGER PRIMARY KEY, week TEXT, title TEXT, what_changed TEXT,"
+                " effective_date TEXT, track_id TEXT, severity TEXT, relevance INTEGER, source_title TEXT,"
+                " source_url TEXT UNIQUE, used INTEGER DEFAULT 0, created_at TEXT)")
+    con.execute("INSERT INTO signals (week, title, relevance, source_url) VALUES ('W', 'old', 5, 'u')")
+    con.commit(); con.close()
+    monkeypatch.setattr(config, "DB_PATH", path)
+    db.init()
+    from naylor import planner
+    assert "old" in planner._signals_text("W", True)
+
+
+def test_prompts_carry_teaching_patterns():
+    from naylor import planner, scout
+    assert "reference material, never the lesson" in planner.PLANNER_PROMPT
+    assert "attack family" in tutor.PERSONA and "what came before" in tutor.PERSONA
+    assert "Drop single-company product housekeeping" in scout.RESEARCH_PROMPT

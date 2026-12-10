@@ -48,6 +48,7 @@ def state() -> dict:
              "kind": m["kind"], "minutes": m["minutes"], "status": statuses.get(i, "not started")}
             for i, m in enumerate(pack["modules"])
         ],
+        "in_brief": pack.get("in_brief", []),
         "progress": progress.summary(week),
         "track_names": names,
         "transcript": tutor.transcript(week),

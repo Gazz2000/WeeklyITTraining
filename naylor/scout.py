@@ -9,28 +9,62 @@ from . import config, db
 from .curriculum import TRACK_IDS, curriculum_text
 from .schemas import ScoutReport
 
-RESEARCH_PROMPT = """You are Scout bot, the research arm of a weekly IT training programme for an
-in-house IT technician at a mid-size UK shipping company (Windows, Microsoft 365, Entra ID, SAP,
-a website managed by an agency).
+RESEARCH_PROMPT = """You are Scout bot, the research arm of a weekly IT training programme. Your
+question each week is: what is changing in how IT is done, and what is it causing?
 
-Find the most important changes from the last 7 days (today is {today}) across these tracks:
+## Who it's for
+{environment}
+
+## What to look for (last 7 days; today is {today})
+Across these tracks:
 {curriculum}
 
-Check these news sites first: {news}.
-Then vendor and security sources: {vendor}.
-Pay particular attention to AI and agents: new models, agent tooling, how IT teams are using them.
-Also look for upcoming or recent conferences and major announcements.
+1. Trends and shifts in practice (most of your findings): how organisations and IT teams are
+   changing the way they work, emerging concepts, adoption patterns, workforce and process
+   changes, new risks. Write each one as the trend and its consequence, e.g. "Companies using AI
+   agents to run first-round Teams interviews is causing new identity-verification and deepfake
+   concerns for IT". Use specific announcements only as evidence for a trend.
+2. AI and agents, with particular attention: not "X launched model Y", but what the new
+   generation changes: more thorough or accurate, cheaper or more token-efficient, new ways of
+   working, how IT teams are actually using them.
+3. Security: actively exploited vulnerabilities or attack techniques that affect an environment
+   like the one above. Keep the specifics (they are worked examples) but note the attack class
+   they belong to.
+4. Notable conferences or announcements only if they signal a broader shift.
 
-Filter out noise: consumer gadget news, funding rounds, rumours, anything with no practical impact
-on an in-house IT team. For each item that survives, note: what changed, the effective/release
-date, which track it belongs to, severity, relevance (1-5) and the source URL.
-Aim for 8-15 items. Write them up as a plain list."""
+Start with these sites: {news}.
+Vendor and security sources (use to confirm facts): {vendor}.
+
+## Filtering
+- Drop single-company product housekeeping: retirements, renames, version bumps, rollouts and
+  deprecations, unless they are evidence of a wider trend (then report the trend).
+- Drop rumours, "unconfirmed" or speculative items, consumer gadget news and funding rounds.
+- Prefer primary or reputable sources; cite the best source you found for each item.
+- Score relevance against the environment above: 5 = they need to act or rethink something
+  this month; 4 = changes how they should work or think; 3 = useful awareness; 2 = background
+  only; 1 = not relevant (drop it).
+
+For each item: kind (trend, security, ai_release or practice), the trend or shift it shows and
+what it is causing, the specific evidence, the date, which track it belongs to, severity,
+relevance and the source URL. Aim for 8-15 items. Write them up as a plain list."""
 
 EXTRACT_PROMPT = """Convert these research notes into Change Signals.
-Use only these track ids: {tracks}. Keep only items with a real source URL from the notes.
+Use only these track ids: {tracks}. Keep only items with a real source URL from the notes and
+relevance 2 or higher.
 
 Notes:
 {notes}"""
+
+
+def _progress(event) -> None:
+    """Print each search/fetch as it happens so a long run doesn't look hung."""
+    if event.type != "content_block_stop":
+        return
+    block = event.content_block
+    if block.type == "server_tool_use":
+        args = block.input if isinstance(block.input, dict) else {}
+        what = args.get("query") or args.get("url") or ""
+        print(f"  {block.name}: {what}", flush=True)
 
 
 def research(client: anthropic.Anthropic, today: str) -> str:
@@ -41,7 +75,7 @@ def research(client: anthropic.Anthropic, today: str) -> str:
     messages = [{
         "role": "user",
         "content": RESEARCH_PROMPT.format(
-            today=today, curriculum=curriculum_text(),
+            today=today, curriculum=curriculum_text(), environment=config.environment_profile(),
             news=", ".join(config.NEWS_DOMAINS), vendor=", ".join(config.VENDOR_DOMAINS),
         ),
     }]
@@ -52,6 +86,8 @@ def research(client: anthropic.Anthropic, today: str) -> str:
         if container:
             kwargs["container"] = container
         with client.beta.messages.stream(messages=messages, **kwargs) as stream:
+            for event in stream:
+                _progress(event)
             resp = stream.get_final_message()
         if getattr(resp, "container", None):
             container = resp.container.id
@@ -84,9 +120,9 @@ def store(report: ScoutReport, week: str) -> int:
             if s.track_id not in TRACK_IDS:
                 continue
             cur = c.execute(
-                "INSERT OR IGNORE INTO signals (week, title, what_changed, effective_date, track_id, severity,"
-                " relevance, source_title, source_url, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                (week, s.title, s.what_changed, s.effective_date, s.track_id, s.severity,
+                "INSERT OR IGNORE INTO signals (week, kind, title, trend, what_changed, effective_date, track_id,"
+                " severity, relevance, source_title, source_url, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (week, s.kind, s.title, s.trend, s.what_changed, s.effective_date, s.track_id, s.severity,
                  s.relevance, s.source_title, s.source_url, db.now()),
             )
             saved += cur.rowcount
@@ -97,6 +133,8 @@ def run(client: anthropic.Anthropic | None = None) -> int:
     from datetime import date
     client = client or anthropic.Anthropic()
     db.init()
+    print("Scout: researching this week's changes (usually 3-10 minutes)...", flush=True)
     notes = research(client, date.today().isoformat())
+    print("Scout: structuring findings into Change Signals...", flush=True)
     report = extract(client, notes)
     return store(report, db.iso_week())

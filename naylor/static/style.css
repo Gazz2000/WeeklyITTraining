@@ -19,6 +19,10 @@ h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 #modules small { display: block; color: var(--muted); }
 #modules .complete { color: var(--good); }
 #modules .skipped { color: var(--muted); text-decoration: line-through; }
+#brief { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+#brief li { margin-bottom: 8px; }
+#brief a { color: var(--accent); text-decoration: none; font-weight: 600; }
+#brief span { display: block; }
 #mastery, #achievements { list-style: none; padding: 0; margin: 0; font-size: 13px; }
 #mastery li { margin-bottom: 6px; }
 .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 2px; }
@@ -26,6 +30,8 @@ h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
 .bar i.weak { background: var(--warn); }
 #achievements li { margin-bottom: 8px; display: grid; grid-template-columns: 22px 1fr; }
 #achievements li span { grid-column: 2; }
+#achievements li.muted { display: block; }
+.empty h2 { font-size: 22px; text-transform: none; letter-spacing: 0; color: var(--ink); }
 #achievements b { display: block; }
 main { display: flex; flex-direction: column; height: 100vh; min-width: 0; }
 #chat { flex: 1; overflow-y: auto; padding: 24px 32px; }

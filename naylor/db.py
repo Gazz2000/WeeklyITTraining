@@ -10,7 +10,9 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS signals (
     id INTEGER PRIMARY KEY,
     week TEXT NOT NULL,
+    kind TEXT,
     title TEXT NOT NULL,
+    trend TEXT,
     what_changed TEXT,
     effective_date TEXT,
     track_id TEXT,
@@ -56,6 +58,11 @@ CREATE TABLE IF NOT EXISTS activity (
     id INTEGER PRIMARY KEY,
     ts TEXT
 );
+CREATE TABLE IF NOT EXISTS teaching_notes (
+    id INTEGER PRIMARY KEY,
+    note TEXT NOT NULL,
+    created_at TEXT
+);
 CREATE TABLE IF NOT EXISTS achievements (
     id TEXT PRIMARY KEY,
     earned_at TEXT
@@ -87,6 +94,10 @@ def connect():
 def init() -> None:
     with connect() as c:
         c.executescript(SCHEMA)
+        cols = {r[1] for r in c.execute("PRAGMA table_info(signals)")}
+        for col in ("kind", "trend"):  # added after the first release
+            if col not in cols:
+                c.execute(f"ALTER TABLE signals ADD COLUMN {col} TEXT")
 
 
 # ---------- lesson packs ----------
@@ -117,3 +128,24 @@ def get_messages(week: str) -> list:
 def save_messages(week: str, messages: list) -> None:
     with connect() as c:
         c.execute("INSERT OR REPLACE INTO conversations VALUES (?,?,?)", (week, json.dumps(messages), now()))
+
+
+# ---------- teaching notes (how the learner wants to be taught) ----------
+def add_note(note: str) -> int:
+    with connect() as c:
+        return c.execute("INSERT INTO teaching_notes (note, created_at) VALUES (?,?)", (note.strip(), now())).lastrowid
+
+
+def get_notes() -> list[sqlite3.Row]:
+    with connect() as c:
+        return c.execute("SELECT id, note, created_at FROM teaching_notes ORDER BY id").fetchall()
+
+
+def delete_note(note_id: int) -> bool:
+    with connect() as c:
+        return c.execute("DELETE FROM teaching_notes WHERE id=?", (note_id,)).rowcount > 0
+
+
+def notes_text() -> str:
+    notes = get_notes()
+    return "\n".join(f"- {n['note']}" for n in notes) if notes else "(none yet)"
