@@ -88,6 +88,7 @@ def run(client: anthropic.Anthropic | None = None, week: str | None = None) -> L
     client = client or anthropic.Anthropic()
     db.init()
     week = week or db.iso_week()
+    print(f"Planner: writing the lesson pack for {week} (usually 2-5 minutes)...", flush=True)
     pack = build(client, week)
     db.save_pack(week, pack.model_dump())
     with db.connect() as c:

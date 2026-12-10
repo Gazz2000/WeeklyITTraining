@@ -33,6 +33,17 @@ Notes:
 {notes}"""
 
 
+def _progress(event) -> None:
+    """Print each search/fetch as it happens so a long run doesn't look hung."""
+    if event.type != "content_block_stop":
+        return
+    block = event.content_block
+    if block.type == "server_tool_use":
+        args = block.input if isinstance(block.input, dict) else {}
+        what = args.get("query") or args.get("url") or ""
+        print(f"  {block.name}: {what}", flush=True)
+
+
 def research(client: anthropic.Anthropic, today: str) -> str:
     tools = [
         {"type": "web_search_20260318", "name": "web_search", "max_uses": config.SCOUT_MAX_SEARCHES},
@@ -52,6 +63,8 @@ def research(client: anthropic.Anthropic, today: str) -> str:
         if container:
             kwargs["container"] = container
         with client.beta.messages.stream(messages=messages, **kwargs) as stream:
+            for event in stream:
+                _progress(event)
             resp = stream.get_final_message()
         if getattr(resp, "container", None):
             container = resp.container.id
@@ -97,6 +110,8 @@ def run(client: anthropic.Anthropic | None = None) -> int:
     from datetime import date
     client = client or anthropic.Anthropic()
     db.init()
+    print("Scout: researching this week's changes (usually 3-10 minutes)...", flush=True)
     notes = research(client, date.today().isoformat())
+    print("Scout: structuring findings into Change Signals...", flush=True)
     report = extract(client, notes)
     return store(report, db.iso_week())
